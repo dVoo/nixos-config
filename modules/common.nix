@@ -126,7 +126,7 @@
     alsa.enable = true;
     alsa.support32Bit = true;
     pulse.enable = true;
-    jack.enable = true;
+    #jack.enable = true;
   };
 
   # Bluetooth — Noctalia's panel provides its own Bluetooth applet, so we

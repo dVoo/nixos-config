@@ -150,6 +150,9 @@
     ACTION=="add|change", SUBSYSTEM=="usb", ATTRS{idVendor}=="06cb", ATTR{power/wakeup}="disabled", ATTR{power/control}="auto"
   '';
 
+  # Netbird
+  services.netbird.enable = true;
+
   # ProtonVPN (NetworkManager WireGuard connection, iface "proton0", MTU 1420)
   # suffers from PMTUD blackholing: ICMP "fragmentation needed" is dropped
   # somewhere along the path, so the kernel never learns the real path MTU

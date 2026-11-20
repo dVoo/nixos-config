@@ -155,6 +155,7 @@ in
     ty
     ruff
     gopls
+    golangci-lint
     delve
 
     wireplumber
