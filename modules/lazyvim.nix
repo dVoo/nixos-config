@@ -18,9 +18,13 @@
       ai.avante.enable = true;
       coding.mini-surround.enable = true;
       coding.yanky.enable = true;
-      lang.nix.enable = true;
+      lang.nix = {
+        enable = true;
+        installDependencies = true;
+      };
       lang.go.enable = true;
       lang.python.enable = true;
+      lang.json.enable = true;
     };
 
     # External binaries needed by plugins
@@ -28,6 +32,7 @@
       # avante.nvim runtime deps (web scraping, build features)
       python3
       nodejs
+      statix
     ];
 
     # Custom plugin specs — only what differs from LazyVim defaults
@@ -58,6 +63,15 @@
             };
           };
         };
+      };
+
+      # Load at startup: lazyvim-nix's dev dirs are named `owner--repo`, so
+      # lazy.nvim can't map `require("trouble")` back to the plugin and never
+      # adds it to the runtimepath. Trouble v3 discovers its sources by globbing
+      # the runtimepath, so LazyVim's lualine breadcrumbs crash without this.
+      trouble = inputs.lazyvim-nix.lib.lazyConfig {
+        plugin = "folke/trouble.nvim";
+        lazy = false;
       };
 
       blink = inputs.lazyvim-nix.lib.lazyConfig {
