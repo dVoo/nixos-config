@@ -17,19 +17,23 @@ let
   #   * the fallback assumed a maximum of 100, and
   #   * both lines unconditionally wrote a keyboard-backlight device that
   #     does not exist on every machine.
-  # Saving the percentage (brightnessctl -m field 4) rather than a raw value
-  # makes the restore independent of the device's raw maximum.
+  # Saving the percentage rather than a raw value makes the restore independent
+  # of the device's raw maximum. It must be `-m i`, not `-m g`: `get` ignores
+  # -m and prints the *raw* value (e.g. 24000), which restored as "24000%"
+  # clamps to max — that was the 50% -> dim -> input -> 100% bug.
   dimScript = pkgs.writeShellScript "noctalia-dim" ''
     set -eu
     runtime="''${XDG_RUNTIME_DIR:-/tmp}"
-    brightnessctl -m g | cut -d, -f4 | tr -d '%' > "$runtime/noctalia-brightness"
+    brightnessctl -m i | cut -d, -f4 | tr -d '%' > "$runtime/noctalia-brightness"
     brightnessctl set 10%
     brightnessctl -d '*::kbd_backlight' set 0 2>/dev/null || true
   '';
   undimScript = pkgs.writeShellScript "noctalia-undim" ''
     set -eu
     runtime="''${XDG_RUNTIME_DIR:-/tmp}"
-    level="$(cat "$runtime/noctalia-brightness" 2>/dev/null || echo 50)"
+    level="$(cat "$runtime/noctalia-brightness" 2>/dev/null || true)"
+    case "$level" in "" | *[!0-9]*) level=50 ;; esac # empty/garbage (failed save)
+    [ "$level" -le 100 ] || level=50                # stale raw value from the old script
     brightnessctl set "$level%"
     brightnessctl -d '*::kbd_backlight' set 2 2>/dev/null || true
   '';
