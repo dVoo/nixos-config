@@ -441,6 +441,7 @@ in
         Mod+Shift+Page_Up   { move-workspace-up; }
         Mod+Shift+U         { move-workspace-down; }
         Mod+Shift+I         { move-workspace-up; }
+        Mod+Shift+Home      { move-workspace-to-index 1; }
 
         Mod+WheelScrollDown      cooldown-ms=150 { focus-workspace-down; }
         Mod+WheelScrollUp        cooldown-ms=150 { focus-workspace-up; }

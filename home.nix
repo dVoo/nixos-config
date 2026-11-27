@@ -158,6 +158,14 @@ in
     golangci-lint
     delve
 
+    # AI
+    (pkgs.graphify.overridePythonAttrs (old: {
+      dependencies = (old.dependencies or [ ]) ++ [
+        pkgs.python3Packages.openai
+      ];
+    }))
+
+
     wireplumber
     btop
     wl-clipboard
@@ -175,7 +183,8 @@ in
     pkgs.proton-vpn-cli
     libnatpmp
     gimp
-    pi-coding-agent
+    #pi-coding-agent
+    #antigravity-acp
   ];
 
   # ProtonVPN port forward
@@ -193,42 +202,68 @@ in
       #!/usr/bin/env bash
       set -euo pipefail
 
-      PROJECT_DIR="$(pwd)"
-      mkdir -p "$HOME/.pi"
+      PROJECT_DIR="$(pwd -P)"
+      USER_NAME="$(id -un)"
 
-      # Clipboard: the --tmpfs over $XDG_RUNTIME_DIR below leaves the sandbox
-      # without the Wayland socket, so pi's wl-copy fallback cannot work and
-      # (because WAYLAND_DISPLAY is still set) it does not try OSC 52 either.
-      # This flag only flips pi to the OSC 52 path, which writes the copy over
-      # the pty and lets kitty put it on the system clipboard — no compositor
-      # socket inside the sandbox. Write-only: pi's own paste (wl-paste) stays
-      # unavailable, pasting into the terminal still works via kitty's own
-      # Ctrl+Shift+V. Copies survive pi exiting because kitty owns them.
+      case "$PROJECT_DIR" in
+        "/"|"$HOME")
+          echo "Refusing to sandbox $PROJECT_DIR" >&2
+          exit 1
+          ;;
+      esac
+
+      extra_env=()
+      while IFS= read -r var; do
+        if [[ "$var" == *_API_KEY && -n "''${!var:-}" ]]; then
+          extra_env+=(--setenv "$var" "''${!var}")
+        fi
+      done < <(compgen -e)
+
+      mkdir -p "$HOME/.pi/agent/extensions/pi-permission-system/logs"
+
       exec bwrap \
         --ro-bind /nix /nix \
         --ro-bind /etc /etc \
-        --ro-bind /usr /usr \
+        --ro-bind-try /bin /bin \
+        --ro-bind-try /usr /usr \
         --ro-bind-try /lib /lib \
         --ro-bind-try /lib64 /lib64 \
         --ro-bind-try /run/current-system /run/current-system \
-        --ro-bind-try /home/daniel/.config/git/config /home/daniel/.config/git/config \
-        --ro-bind-try /home/daniel/.config/jj /home/daniel/.config/jj \
+        --ro-bind-try /run/systemd/resolve /run/systemd/resolve \
+        --ro-bind-try "$HOME/.config/git/config" "$HOME/.config/git/config" \
+        --ro-bind-try "$HOME/.config/jj" "$HOME/.config/jj" \
+        --ro-bind-try "$HOME/go/pkg/mod" "$HOME/go/pkg/mod" \
+        --ro-bind /sys/devices/system/cpu /sys/devices/system/cpu \
+        --ro-bind-try /sys/devices/system/node /sys/devices/system/node \
+        --ro-bind-data 3 /etc/group \
+        --bind "$HOME/.gemini/antigravity-acp" "$HOME/.gemini/antigravity-acp" \
         --proc /proc \
         --dev /dev \
         --tmpfs /tmp \
-        --tmpfs "/run/user/$(id -u)" \
+        --tmpfs "/run/user/$UID" \
         --bind "$HOME/.pi" "$HOME/.pi" \
+        --ro-bind-try "$HOME/.pi/agent/extensions" "$HOME/.pi/agent/extensions" \
+        --bind "$HOME/.pi/agent/extensions/pi-permission-system/logs" "$HOME/.pi/agent/extensions/pi-permission-system/logs" \
+        --ro-bind-try "$HOME/.pi/agent/settings.json" "$HOME/.pi/agent/settings.json" \
         --bind "$PROJECT_DIR" "$PROJECT_DIR" \
-        --bind-try "$PROJECT_DIR/.git" "$PROJECT_DIR/.git" \
-        --unshare-pid --unshare-ipc --unshare-uts \
+        --unshare-pid --unshare-ipc --unshare-uts --unshare-cgroup-try \
+        --cap-drop ALL \
         --share-net \
         --new-session \
         --die-with-parent \
         --chdir "$PROJECT_DIR" \
+        --clearenv \
         --setenv HOME "$HOME" \
-        --setenv XDG_RUNTIME_DIR "/run/user/$(id -u)" \
+        --setenv USER "$USER_NAME" \
+        --setenv TERM "''${TERM:-xterm-256color}" \
+        --setenv COLORTERM "''${COLORTERM:-truecolor}" \
+        --setenv LANG "''${LANG:-C.UTF-8}" \
+        --setenv XDG_RUNTIME_DIR "/run/user/$UID" \
         --setenv PI_CLIPBOARD_OSC52 1 \
-        -- pi "$@"
+        --setenv PATH "''${PATH:-}:/etc/profiles/per-user/$USER_NAME/bin:/run/current-system/sw/bin" \
+        "''${extra_env[@]}" \
+        -- pi "$@" \
+        3< <(cat /etc/group; echo "nobody:x:65534:")
     '';
   };
 
@@ -239,7 +274,7 @@ in
     font.size = 12;
     settings = {
       confirm_os_window_close = 0;
-      background_opacity = "0.75";
+      background_opacity = "0.6";
       # background_blur was removed: it is a KWin-specific hint that no Wayland
       # compositor reads. (niri 26.04 has real background blur, but that is a
       # niri `background-effect` window rule — deliberately left off, since blur
@@ -407,5 +442,14 @@ in
         }
       ];
     };
+  };
+
+  # Pi
+  programs.pi-coding-agent = {
+    enable = true;
+    extraPackages = with pkgs; [
+      nodejs
+      antigravity-acp
+    ];
   };
 }
