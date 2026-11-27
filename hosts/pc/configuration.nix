@@ -20,21 +20,22 @@
   ];
 
   # CachyOS
-  nix.settings.extra-substituters = [
-    # "https://attic.xuyh0120.win/lantian"
-    "https://cache.garnix.io"
-  ];
-  nix.settings.extra-trusted-public-keys = [
-    # "lantian:EeAUQ+W+6r7EtwnmYjeVwx5kOGEBpjlBfPlzGlTNvHc="
-    "cache.garnix.io:CTFPyKSLcx5RMJKfLo5EEPUObbA78b0YQ2DTCJXqr9g="
-  ];
+  # nix.settings.extra-substituters = [
+  #   # "https://attic.xuyh0120.win/lantian"
+  #   "https://cache.garnix.io"
+  # ];
+  # nix.settings.extra-trusted-public-keys = [
+  #   # "lantian:EeAUQ+W+6r7EtwnmYjeVwx5kOGEBpjlBfPlzGlTNvHc="
+  #   "cache.garnix.io:CTFPyKSLcx5RMJKfLo5EEPUObbA78b0YQ2DTCJXqr9g="
+  # ];
   # boot.initrd.luks.cryptoModules deliberately left at the nixpkgs default.
   # The previous override listed the default set minus "cryptd" and
   # "input_leds" (the capslock LED used while typing the passphrase), i.e. it
   # silently removed two modules -- not, as the comment implied, added exotic
   # ciphers. Deleting the override restores the full default set.
-  nixpkgs.overlays = [ inputs.nix-cachyos-kernel.overlays.pinned ];
-  boot.kernelPackages = pkgs.cachyosKernels."linuxPackages-cachyos-latest";
+  # nixpkgs.overlays = [ inputs.nix-cachyos-kernel.overlays.pinned ];
+  #boot.kernelPackages = pkgs.cachyosKernels."linuxPackages-cachyos-latest";
+  boot.kernelPackages = pkgs.linuxPackages_latest;
 
   # Desktop doesn't need USB autosuspend — prevents device wakeup issues
   # transparent_hugepage=madvise: allows THP for madvise'd regions (games/Proton) without globally wasting RAM
