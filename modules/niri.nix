@@ -46,6 +46,7 @@ let
         output "eDP-1" {
             mode "1920x1200@60.000"
             scale 1.0
+            variable-refresh-rate on-demand=true
         }
       ''
     else if hostname == "pc" then
@@ -60,7 +61,7 @@ let
             scale 1.0
             variable-refresh-rate on-demand=true
         }
-        // MSI G27CQ4 — VRR not supported by this panel, so it's omitted.
+        // MSI G27CQ4 — no VRR support, niri leaves VRR off on this output.
         output "DP-2" {
             scale 1.0
             variable-refresh-rate on-demand=true
@@ -72,18 +73,23 @@ let
         // Verify the output name with `niri msg outputs`.
         output "eDP-1" {
             scale 1.0
+            variable-refresh-rate on-demand=true
         }
       '';
 
   # VRR trigger rule — required, `on-demand=true` alone never enables VRR.
-  # niri turns on-demand VRR on for an output only while a window on that
-  # output matches `variable-refresh-rate true` (src/niri.rs
-  # refresh_on_demand_vrr -> primary scanout == output). `is-active=true`
-  # matches the focused window on its focused output; a fullscreen game or
-  # video covers it, so it is the generic "any fullscreen activity" trigger.
+  # niri turns VRR on for an output only while a window on that output matches
+  # `variable-refresh-rate true` (src/niri.rs refresh_on_demand_vrr).
+  # Games only, on every host: VRR-less outputs just stay off (niri logs
+  # "connector does not support it"). Do NOT broaden this to e.g.
+  # `is-active=true` — that keeps VRR on permanently, which arms
+  # debug.skip-cursor-only-updates-during-vrr all the time and freezes the
+  # cursor on a static screen.
   vrrConfig = ''
     window-rule {
-        match is-active=true
+        match app-id=r#"^steam_app_[0-9]+$"#
+        match app-id=r#"^gamescope$"#
+        match app-id=r#"(?i)geforce.?now"#
         variable-refresh-rate true
     }
   '';
@@ -128,7 +134,7 @@ let
     else
       "";
 
-  # Gaming window rules for desktop (VRR itself comes from vrrConfig above).
+  # Desktop-only gaming placement (VRR itself comes from vrrConfig above).
   gamingConfig = lib.optionalString isDesktop ''
     window-rule {
         match app-id=r#"^steam_app_[0-9]+$"#
